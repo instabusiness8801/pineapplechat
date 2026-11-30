@@ -163,6 +163,7 @@ function updatePlayer(player) {
   const existing = players.get(player.id);
   players.set(player.id, { ...player, drawX: existing?.drawX ?? player.x, drawY: existing?.drawY ?? player.y });
   if (player.id === self) pendingMove = 0;
+  if (selected?.id === player.id) selectPlayer(players.get(player.id));
 }
 
 function setChatState() {

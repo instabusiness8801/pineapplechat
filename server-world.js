@@ -1,7 +1,7 @@
 'use strict';
 
 const atlas = require('./public/world/assets/atlas.json');
-const { tile, columns, rows, validateAvatar, clearPath } = require('./public/world/layout');
+const { tile, validateAvatar, clearPath } = require('./public/world/layout');
 
 const ROOM = 'world:lobby-v1';
 const SPAWNS = [[9, 6], [10, 7], [10, 6], [9, 7]];
@@ -47,13 +47,15 @@ module.exports = function createWorld({ enforceBan, getSession, safety, isBlocke
         continue;
       }
       const hidden = !!(socket.stealth || session.stealth);
-      if (hidden !== visitor.hidden) {
-        visitor.hidden = hidden;
+      const visibilityChanged = hidden !== visitor.hidden;
+      const nameChanged = player.name !== session.profile.username;
+      player.name = session.profile.username;
+      visitor.hidden = hidden;
+      if (visibilityChanged) {
         if (hidden) removeFromView(socket.id);
-        upsert(visitor);
         socket.emit('world-update', { hidden });
       }
-      player.name = session.profile.username;
+      if (visibilityChanged || nameChanged) upsert(visitor);
     }
   }
 
@@ -97,10 +99,9 @@ module.exports = function createWorld({ enforceBan, getSession, safety, isBlocke
       const now = Date.now();
       if (!visitor || !sessionOf(socket) || now - lastMove < 100) return;
       lastMove = now;
-      if (!Number.isFinite(data?.x) || !Number.isFinite(data?.y)) return;
+      const { x, y } = data || {};
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       const { player } = visitor;
-      const x = Math.max(tile, Math.min((columns - 1) * tile - 1, data.x));
-      const y = Math.max(tile, Math.min((rows - 1) * tile - 1, data.y));
       if (Math.hypot(x - player.x, y - player.y) > 28 || !clearPath(player.x, player.y, x, y)) return;
       Object.assign(player, { x, y });
       upsert(visitor);
@@ -140,6 +141,10 @@ module.exports = function createWorld({ enforceBan, getSession, safety, isBlocke
     socket.on('set-hidden-mode', refresh);
     socket.on('set-profile', refresh);
     socket.on('logout', refresh);
-    socket.on('account-logout', () => leave(socket));
+    socket.on('account-logout', () => {
+      if (!visitors.has(socket.id)) return;
+      leave(socket);
+      socket.emit('world-update', { closed: true });
+    });
   };
 };
