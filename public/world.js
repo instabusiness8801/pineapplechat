@@ -8,7 +8,7 @@ const assets = '/world/assets/v2/';
 const avatarKey = 'pineapplechat:cafe-avatar-v2';
 const legacyAvatarKey = 'pineapplechat:cafe-avatar-v1';
 const status = (text) => { get('status').textContent = text; };
-const narrow = matchMedia('(max-width: 620px)');
+const narrow = matchMedia('(max-width: 620px), (orientation: portrait) and (max-width: 900px)');
 const players = new Map();
 const bubbles = new Map();
 const keys = new Set();
@@ -17,7 +17,7 @@ const rows = new Map();
 const direction = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
   arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
 const offsets = [[0, 0]];
-for (const [radius, slots] of [[23, 6], [38, 12], [48, 18]]) {
+for (const [radius, slots] of [[33, 6], [48, 12], [64, 18]]) {
   for (let slot = 0; slot < slots; slot++) {
     const angle = slot * 2 * Math.PI / slots;
     offsets.push([Math.cos(angle) * radius, Math.sin(angle) * radius * 0.67]);
@@ -40,6 +40,7 @@ let lastMove = 0;
 let lastFrame = 0;
 let pendingMove = 0;
 let cameraX = 0;
+let cameraY = 0;
 let viewport;
 let crowdDirty = true;
 let nextPeopleRefresh = 0;
@@ -65,7 +66,7 @@ function drawBubble(player, bubble, above, viewLeft, viewRight) {
   const w = bubble.width;
   const h = bubble.lines.length * 17 + 12;
   const x = Math.max(viewLeft + 4, Math.min(viewRight - w - 4, player.paintX - w / 2));
-  const y = Math.max(4, above - h - 8);
+  const y = Math.max(cameraY + 4, above - h - 8);
   rounded(x, y, w, h, 9, '#fff5e8');
   const tail = Math.max(x + 8, Math.min(x + w - 8, player.paintX));
   ctx.beginPath();
@@ -82,8 +83,9 @@ function drawPlayer(player, now) {
   const x = player.paintX;
   const y = player.paintY;
   const image = presets.get(player.avatar.preset).image;
-  // About 23% of the room height at its center, with mild perspective at either end.
-  const tall = height * 0.23 + (player.drawY - 275) * 0.035;
+  // Sofa and chair baselines in the painting put the rear and front rows at 85% and 115%.
+  const depth = Math.max(-1, Math.min(1, (y - 285) / 150));
+  const tall = height * 0.33 * (1 + depth * 0.15);
   const wide = tall * image.naturalWidth / image.naturalHeight;
   const moving = Math.hypot(player.x - player.drawX, player.y - player.drawY) > 0.7;
   const bob = moving ? Math.sin(now / 63) * 1.2 : 0;
@@ -108,14 +110,18 @@ function drawPlayer(player, now) {
 function drawLabels(sorted, me, now) {
   const drawn = sorted.map(({ bounds: { x, y, tall, wide } }) => ({
     left: x - wide * 0.26, right: x + wide * 0.26,
-    top: y - tall, bottom: y - tall + 15
+    top: y - tall, bottom: y - tall + 20
   }));
-  const { viewWidth } = viewport;
+  const labels = [];
+  const { viewWidth, viewHeight } = viewport;
+  const upper = cameraY + 3;
+  const lower = cameraY + viewHeight - 24;
   const priority = (player) => player.id === self || player.id === selected ? 2 :
     Number(bubbles.get(player.id)?.expires > now);
   for (const player of [...sorted].sort((a, b) => priority(b) - priority(a))) {
     const { x, y, tall } = player.bounds;
-    if (x < cameraX - 12 || x > cameraX + viewWidth + 12) continue;
+    if (x < cameraX - 12 || x > cameraX + viewWidth + 12 ||
+        y < cameraY || y - tall > cameraY + viewHeight) continue;
     const bubble = bubbles.get(player.id);
     if (bubble && bubble.expires <= now) bubbles.delete(player.id);
     const speaking = bubble?.expires > now;
@@ -123,44 +129,55 @@ function drawLabels(sorted, me, now) {
         Math.hypot(player.x - me.x, player.y - me.y) > 125) continue;
     ctx.font = labelFont;
     const label = player.id === self ? player.name + ' · You' : player.name;
-    const w = Math.min(234, ctx.measureText(label).width + 14);
-    const head = Math.max(3, y - tall - 26);
+    const w = Math.min(viewWidth - 6, 234, ctx.measureText(label).width + 14);
+    const head = Math.max(upper, Math.min(lower, y - tall - 26));
     let position;
     for (const shift of [0, -38, 38, -76, 76, -114, 114]) {
       const left = Math.max(cameraX + 3, Math.min(cameraX + viewWidth - w - 3, x - w / 2 + shift));
+      const overlaps = (top) => drawn.some((rect) => left < rect.right && left + w > rect.left &&
+        top < rect.bottom && top + 21 > rect.top);
       let top = head;
-      while (drawn.some((rect) => left < rect.right && left + w > rect.left &&
-          top < rect.bottom && top + 21 > rect.top)) top -= 23;
-      if (top >= 0 && (!position || top > position.top)) position = { left, top };
+      while (top >= upper && overlaps(top)) top -= 23;
+      if (top < upper) {
+        top = head + 23;
+        while (top <= lower && overlaps(top)) top += 23;
+      }
+      if (top >= upper && top <= lower &&
+          (!position || Math.abs(top - head) < Math.abs(position.top - head))) position = { left, top };
       if (top === head) break;
     }
     if (!position) continue;
     const { left, top } = position;
     drawn.push({ left, right: left + w, top, bottom: top + 21 });
+    labels.push({ left, top, w, label, own: player.id === self });
+    if (speaking) drawBubble(player, bubble, top, cameraX, cameraX + viewWidth);
+  }
+  ctx.font = labelFont;
+  for (const { left, top, w, label, own } of labels) {
     rounded(left, top, w, 20, 7, '#281b25ea');
-    ctx.fillStyle = player.id === self ? '#ffc96a' : '#fff4e8';
+    ctx.fillStyle = own ? '#ffc96a' : '#fff4e8';
     ctx.textAlign = 'center';
     ctx.fillText(label, left + w / 2, top + 14, w - 8);
-    if (speaking) drawBubble(player, bubble, top, cameraX, cameraX + viewWidth);
   }
 }
 
 function spreadCrowd() {
   const placed = [];
   for (const player of [...players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
-    const crowd = placed.filter((peer) => Math.hypot(peer.x - player.x, peer.y - player.y) < 60);
+    const crowd = placed.filter((peer) => Math.hypot(peer.x - player.x, peer.y - player.y) < 75);
     let best = -Infinity;
     let offset = offsets[0];
     for (const [dx, dy] of offsets) {
       if (!crowd.length) break;
-      let closest = 36 ** 2;
+      const [x, y] = clamp(player.x + dx, player.y + dy);
+      let closest = 48 ** 2;
       for (const peer of crowd) {
-        const xGap = player.x + dx - peer.x - peer.offset[0];
-        const yGap = player.y + dy - peer.y - peer.offset[1];
+        const xGap = x - peer.x - peer.offset[0];
+        const yGap = y - peer.y - peer.offset[1];
         closest = Math.min(closest, xGap * xGap + yGap * yGap);
       }
       const score = Math.sqrt(closest) - Math.hypot(dx, dy) * 0.09;
-      if (score > best) { best = score; offset = [dx, dy]; }
+      if (score > best) { best = score; offset = [x - player.x, y - player.y]; }
     }
     player.offset = offset;
     placed.push(player);
@@ -175,10 +192,11 @@ function resize() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
-  const scale = Math.min(w / (narrow.matches ? 460 : width), h / height);
+  const scale = narrow.matches ? Math.max(w / width, h / height) : Math.min(w / width, h / height);
   const viewWidth = Math.min(width, w / scale);
-  viewport = { scale: scale * dpr, viewWidth,
-    left: (w - viewWidth * scale) / 2 * dpr, top: (h - height * scale) / 2 * dpr };
+  const viewHeight = Math.min(height, h / scale);
+  viewport = { scale: scale * dpr, viewWidth, viewHeight,
+    left: (w - viewWidth * scale) / 2 * dpr, top: (h - viewHeight * scale) / 2 * dpr };
 }
 
 function render(now) {
@@ -192,20 +210,22 @@ function render(now) {
     player.drawY += (player.y - player.drawY) * blend;
     player.spreadX += (player.offset[0] - player.spreadX) * blend;
     player.spreadY += (player.offset[1] - player.spreadY) * blend;
-    player.paintX = player.drawX + player.spreadX;
-    player.paintY = player.drawY + player.spreadY;
+    [player.paintX, player.paintY] = clamp(player.drawX + player.spreadX, player.drawY + player.spreadY);
   }
   if (viewport) {
-    const { scale, viewWidth, left, top } = viewport;
+    const { scale, viewWidth, viewHeight, left, top } = viewport;
     cameraX = Math.max(0, Math.min(width - viewWidth, (me?.drawX ?? width / 2) - viewWidth / 2));
+    // Follow around the middle of the sprite so there is room above its feet for its label.
+    const focusY = me ? me.drawY - height * 0.165 : height / 2;
+    cameraY = Math.max(0, Math.min(height - viewHeight, focusY - viewHeight / 2));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#120e13';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(left, top, viewWidth * scale, height * scale);
+    ctx.rect(left, top, viewWidth * scale, viewHeight * scale);
     ctx.clip();
-    ctx.setTransform(scale, 0, 0, scale, left - cameraX * scale, top);
+    ctx.setTransform(scale, 0, 0, scale, left - cameraX * scale, top - cameraY * scale);
     ctx.drawImage(background, 0, 0, width, height);
     const sorted = [...players.values()].sort((a, b) => a.paintY - b.paintY);
     sorted.forEach((player) => drawPlayer(player, now));
@@ -436,10 +456,10 @@ function setupControls() {
     const me = players.get(self);
     if (!me || !viewport) return;
     const bounds = canvas.getBoundingClientRect();
-    const { left, top, scale, viewWidth } = viewport;
+    const { left, top, scale, viewWidth, viewHeight } = viewport;
     const x = cameraX + ((event.clientX - bounds.left) * canvas.width / bounds.width - left) / scale;
-    const y = ((event.clientY - bounds.top) * canvas.height / bounds.height - top) / scale;
-    if (x < cameraX || x > cameraX + viewWidth || y < 0 || y > height) return;
+    const y = cameraY + ((event.clientY - bounds.top) * canvas.height / bounds.height - top) / scale;
+    if (x < cameraX || x > cameraX + viewWidth || y < cameraY || y > cameraY + viewHeight) return;
     const other = [...players.values()].filter((player) => {
       const box = player.bounds;
       return player !== me && box && Math.abs(box.x - x) < Math.max(12, box.wide * 0.35) &&

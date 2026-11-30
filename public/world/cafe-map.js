@@ -3,11 +3,11 @@
 
   const width = 800;
   const height = 450;
-  // Feet positions traced around the furniture in the 800 × 450 room.
-  const floor = [[21, 263], [110, 237], [244, 215], [282, 161],
-    [332, 136], [551, 119], [557, 149], [755, 203], [682, 232],
-    [678, 292], [624, 332], [611, 374], [664, 442], [224, 442],
-    [229, 354], [170, 319], [102, 304], [88, 279]];
+  // Feet anchors leave room for both shoes at furniture edges. Sprites can extend above them.
+  const floor = [[27, 262], [115, 242], [250, 221], [291, 165],
+    [335, 143], [547, 135], [553, 157], [744, 208], [675, 237],
+    [670, 289], [617, 329], [604, 375], [653, 437], [233, 437],
+    [237, 353], [173, 313], [108, 299], [93, 275]];
 
   function walkable(x, y) {
     let inside = false;
