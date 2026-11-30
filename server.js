@@ -1192,10 +1192,41 @@ app.get('/api/rooms', (req, res) => {
   res.json({ ok: true, rooms: rooms.listPublic(), limits: rooms.limits });
 });
 
+function startLivePair(socket, targetSocket, targetSess, targetId, approach = false) {
+  const myProfile = socket.profile;
+  const theirProfile = targetSess.profile;
+  const theirToken = socketToSession.get(targetSocket.id) || sessionTokenOf(targetSess);
+
+  noteStealthReveal(socket, targetId);
+  const meMeta = senderPublicMeta(socket);
+  const theirMeta = senderPublicMeta(targetSocket);
+  socket.emit('chat-started', {
+    ...(approach ? { cafeApproach: true } : {}),
+    partnerId: theirMeta.partnerId || targetSocket.id,
+    partnerProfile: theirProfile,
+    partnerSessionToken: theirToken,
+    hidden: theirMeta.hidden,
+    registered: theirMeta.registered,
+    memberId: theirMeta.memberId
+  });
+  targetSocket.emit('chat-started', {
+    ...(approach ? { cafeApproach: true } : {}),
+    partnerId: meMeta.partnerId || socket.id,
+    partnerProfile: myProfile,
+    partnerSessionToken: socket.sessionToken,
+    hidden: meMeta.hidden,
+    registered: meMeta.registered,
+    memberId: meMeta.memberId
+  });
+
+  broadcastStats();
+}
+
 const attachWorld = createWorld({
   enforceBan,
   getSession: (socket) => getSessionBySocket(socket.id),
   safety,
+  startApproachChat: (a, b) => startLivePair(a, b, getSessionBySocket(b.id), b.id, true),
   isBlocked: (a, b) => isBlockedBetween(a.id, b.id, a.sessionToken, b.sessionToken) ||
     !!(a.accountEmail && b.accountEmail && accounts.isBlockedAccount(a.accountEmail, b.accountEmail)),
   memberId: (socket) => {
@@ -1630,31 +1661,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const myProfile = socket.profile;
-    const theirProfile = targetSess.profile;
-    const theirToken = theirTok;
-
-    noteStealthReveal(socket, targetId);
-    const meMeta = senderPublicMeta(socket);
-    const theirMeta = senderPublicMeta(targetSocket);
-    socket.emit('chat-started', {
-      partnerId: theirMeta.partnerId || targetSocket.id,
-      partnerProfile: theirProfile,
-      partnerSessionToken: theirToken,
-      hidden: theirMeta.hidden,
-      registered: theirMeta.registered,
-      memberId: theirMeta.memberId
-    });
-    targetSocket.emit('chat-started', {
-      partnerId: meMeta.partnerId || socket.id,
-      partnerProfile: myProfile,
-      partnerSessionToken: socket.sessionToken,
-      hidden: meMeta.hidden,
-      registered: meMeta.registered,
-      memberId: meMeta.memberId
-    });
-
-    broadcastStats();
+    startLivePair(socket, targetSocket, targetSess, targetId);
   });
 
   socket.on('send-message-to', (data) => {

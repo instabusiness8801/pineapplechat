@@ -1727,7 +1727,7 @@
           <span class="theme-muted">You are chatting as</span>
           <strong id="you-bar-name" class="theme-text-strong ml-1">Guest</strong>
         </div>
-        <button type="button" id="cafe-lobby-btn" class="ml-auto text-xs px-2.5 py-1.5 rounded-lg border theme-border">Café Lobby</button>
+        <button type="button" id="cafe-lobby-btn" class="ml-auto text-xs px-2.5 py-1.5 rounded-lg border theme-border">🍍 Social Café</button>
         <span id="you-bar-hidden" class="hidden text-[10px] px-2 py-0.5 rounded-full" style="background:#3f3a32;color:#fff">Hidden</span>
       </div>
       <!-- Filters -->
@@ -3338,8 +3338,11 @@
         saveSession();
         renderSidebarUsers();
 
-        // Do NOT auto switch or set activeChatId here.
-        // User must click in the list to open the chat.
+        if (data.cafeApproach && cafeDialog.open) {
+          closeCafeLobby();
+          showScreen('hub');
+          switchToChat(pid);
+        }
       });
 
       // Legacy support - do not auto open
@@ -4718,6 +4721,7 @@
       window.cafeLobby = {
         socket,
         close: closeCafeLobby,
+        unread: () => Object.values(chats).reduce((total, chat) => total + (chat.unread || 0), 0),
         openChat(player) {
           closeCafeLobby();
           startLivePeopleChat({

@@ -4,70 +4,135 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pineapple Social Café</title>
+  <link rel="preload" as="image" href="/world/assets/v2/cafe-bg.webp">
   <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #21161f; color: #fff4e9 }
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #171319; color: #fff5e8; --card: #231d25; --line: #443544; --muted: #c8b7c1; --gold: #ffc96a }
     * { box-sizing: border-box }
-    body { margin: 0; padding: 14px; min-height: 100dvh }
-    main { max-width: min(100%, 960px, calc((100dvh - 160px) * 1.4286)); margin: auto }
-    header, form.chat, .card { display: flex; align-items: center; gap: 8px }
-    header { justify-content: space-between; margin-bottom: 10px }
-    h1 { margin: 0; font: 600 clamp(1.22rem, 4vw, 1.9rem)/1.05 Georgia, serif }
-    button, input, select, a { font: inherit }
-    button, a, select, input { border: 1px solid #795261; border-radius: 9px; color: inherit; background: #35242f; padding: 8px 11px }
+    body { margin: 0; min-height: 100dvh; background: radial-gradient(ellipse at 50% 0%, #392330, transparent 65%) }
+    button, input, a { font: inherit }
     button, a { cursor: pointer; white-space: nowrap }
-    button:disabled { cursor: default; opacity: .55 }
-    .primary { background: #ffc928; border-color: #ffc928; color: #2b1722; font-weight: 650 }
-    .stage { position: relative; overflow: hidden; border: 1px solid #795261; border-radius: 14px; background: #3c2631 }
-    #room { display: block; width: 100%; touch-action: none }
-    .chat { margin-top: 10px }
-    .chat input { width: 100%; min-width: 0 }
-    #status { color: #efd0d8; font-size: .85rem; margin: 8px 0 0; min-height: 1.2em }
-    .card { position: absolute; top: 10px; right: 10px; padding: 9px; background: #291b25; border: 1px solid #795261; border-radius: 12px }
+    button, a, input { color: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 9px 13px }
+    button:hover, a:hover { border-color: var(--gold) }
+    button:disabled { opacity: .55; cursor: default }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+    .primary { background: var(--gold); border-color: var(--gold); color: #2d1c17; font-weight: 700 }
+    .top { border-bottom: 1px solid var(--line); background: #1d171eea }
+    header { max-width: 1180px; margin: auto; min-height: 65px; display: flex; align-items: center; gap: 20px; padding: 10px 18px }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 750; margin-right: auto }
+    .brand img { width: 28px; height: 28px }
+    nav { display: flex; gap: 5px }
+    nav :is(button, a) { display: inline-block; text-decoration: none; background: transparent; border-color: transparent; color: var(--muted) }
+    nav [aria-current], nav [aria-expanded="true"] { color: var(--gold); background: #453035 }
+    .badge { background: var(--gold); color: #271b20; border-radius: 999px; padding: 1px 5px; font-size: .75rem }
+    main, .room-heading { max-width: min(1180px, calc((100dvh - 216px) * 1.7778 + 36px)); margin: auto; padding: 0 18px }
+    main { padding-top: 10px }
+    .room-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; padding-bottom: 10px }
+    h1, h2, p { margin: 0 }
+    h1 { font: 600 clamp(1.25rem, 3vw, 2rem)/1.1 Georgia, serif }
+    h2 { font-size: 1.1rem }
+    #room-name { color: var(--muted); font-size: .78rem; margin-top: 4px }
+    #presence { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font-size: .76rem; color: #f1e8ee; white-space: nowrap }
+    #presence::before { content: ""; border-radius: 50%; width: 7px; height: 7px; background: #84d6a3 }
+    .layout { display: flex; gap: 12px; align-items: flex-start }
+    .play { flex: 1; min-width: 0 }
+    .stage { position: relative; overflow: hidden; background: #120e13; border: 1px solid #654c53; border-radius: 16px; box-shadow: 0 12px 35px #100a1166 }
+    #room { display: block; width: 100%; aspect-ratio: 16 / 9; touch-action: none }
+    .chat { display: flex; gap: 8px; margin-top: 10px }
+    .chat input { flex: 1; min-width: 0; font-size: 16px }
+    #status { color: var(--muted); font-size: .83rem; margin: 6px 0; min-height: 1.2em }
+    .panel { flex: 0 0 245px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: auto; max-height: clamp(220px, calc(100dvh - 225px), 645px); z-index: 3 }
+    .panel-title, .person-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+    .panel-title { position: sticky; top: 0; padding: 10px 12px; background: var(--card); border-bottom: 1px solid var(--line); z-index: 1 }
+    .icon { padding: 3px 9px; font-size: 1.1rem }
+    #people-list { display: grid; padding: 6px; gap: 4px }
+    #people-list p { padding: 10px; color: var(--muted); font-size: .85rem }
+    .person-row { display: flex; align-items: center; gap: 9px; text-align: left; width: 100%; padding: 5px 8px }
+    .portrait { width: 36px; height: 39px; object-fit: contain; object-position: center bottom; border-radius: 7px; background: #483543 }
+    .person-row strong { display: block; overflow: hidden; text-overflow: ellipsis }
+    .person-row span { min-width: 0 }
+    .person-row small { display: block; color: var(--muted); margin-top: 2px }
+    .card { position: absolute; z-index: 2; top: 10px; right: 10px; width: min(270px, calc(100% - 20px)); padding: 12px; background: #241c26; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px #100a1188 }
+    .person-heading strong { flex: 1; overflow-wrap: anywhere }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px }
+    #requests { position: fixed; z-index: 5; bottom: 18px; right: 18px; width: min(335px, calc(100% - 36px)); display: grid; gap: 7px }
+    .toast { padding: 12px; border: 1px solid #a77d5f; background: var(--card); border-radius: 12px; box-shadow: 0 8px 30px #100a11aa }
     [hidden] { display: none !important }
-    dialog { background: #35242f; color: inherit; border: 1px solid #795261; border-radius: 16px; max-width: calc(100% - 24px) }
-    dialog::backdrop { background: #1d101bc9 }
-    h2 { margin: 0 0 8px; font: 600 1.5rem Georgia, serif }
-    #preview { display: block; margin: 0 auto 8px; background: #583746; border-radius: 14px }
-    #parts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 0 0 14px }
-    #parts label { display: grid; gap: 4px; font-size: .85rem }
-    #stick { touch-action: none; position: absolute; left: 12px; bottom: 12px; width: 84px; height: 84px; border-radius: 50%; background: #291b2599; display: none; place-items: center }
-    #knob { width: 33px; height: 33px; border-radius: 50%; background: #ffc928dd; pointer-events: none }
+    dialog { width: min(525px, calc(100% - 24px)); background: var(--card); color: inherit; border: 1px solid #745663; border-radius: 16px }
+    dialog::backdrop { background: #110c12cc }
+    #presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 12px 0 }
+    #presets label { position: relative; cursor: pointer; display: grid; place-items: center; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: #302532 }
+    #presets label:has(:checked) { border-color: var(--gold); background: #51373d }
+    #presets label:has(:focus-visible) { outline: 2px solid var(--gold) }
+    #presets input { position: absolute; opacity: 0 }
+    #presets img { width: 100%; height: clamp(42px, 11dvh, 85px); object-fit: contain }
+    #stick { touch-action: none; position: absolute; left: 12px; bottom: 12px; width: 78px; height: 78px; padding: 0; border-radius: 50%; background: #291b25ab; display: none; place-items: center }
+    #knob { width: 32px; height: 32px; border-radius: 50%; background: #ffc96add; pointer-events: none }
     @media (pointer: coarse), (max-width: 620px) { #stick { display: grid } }
     @media (max-width: 620px) {
-      body { padding: 8px }
-      header { flex-wrap: wrap }
-      main { max-width: min(100%, calc((100dvh - 115px) * .76)) }
-      button, a { padding-inline: 8px }
+      header { gap: 6px; flex-wrap: wrap; padding: 9px 12px }
+      nav { order: 1; width: 100%; justify-content: space-between }
+      nav :is(button, a) { text-align: center; flex: 1 }
+      main, .room-heading { max-width: none; padding-inline: 8px }
+      #room { height: clamp(220px, calc(100dvh - 250px), 570px) }
+      .panel { position: fixed; inset: 0 0 0 auto; width: min(300px, 85vw); max-height: none; border-radius: 14px 0 0 14px; box-shadow: -18px 0 45px #100a11ac; animation: panel-in 180ms ease-out }
+      @keyframes panel-in { from { transform: translateX(100%) } }
+      @media (prefers-reduced-motion: reduce) { .panel { animation: none } }
     }
   </style>
-  <script defer src="/world/layout.js"></script>
+  <script defer src="/world/cafe-map.js"></script>
   <script defer src="/world.js"></script>
 </head>
 <body>
-  <main>
+  <div class="top">
     <header>
-      <h1>Pineapple Social Café</h1>
-      <div><button id="avatar" type="button" disabled>Avatar</button> <a id="back" href="/">Back to chat</a></div>
+      <div class="brand"><img src="/favicon.svg" alt="">PineappleChat</div>
+      <nav aria-label="PineappleChat">
+        <button id="lobby-tab" type="button" aria-current="page">Lobby</button>
+        <a id="back" href="/">1:1 Chats <span id="unread" class="badge" hidden></span></a>
+        <button id="people-tab" type="button" aria-expanded="false" aria-controls="people">People</button>
+      </nav>
+      <button id="avatar" type="button" disabled>Avatar</button>
     </header>
-    <div class="stage">
-      <canvas id="room" tabindex="0" width="960" height="672" aria-label="Café room. Click to walk, or use the arrow or WASD keys."></canvas>
-      <button id="stick" type="button" aria-label="Drag to walk"><span id="knob"></span></button>
-      <div class="card" id="person" hidden>
-        <strong id="person-name"></strong><button id="private" type="button" class="primary">Chat 1:1</button>
-        <button id="dismiss" type="button" aria-label="Close profile">×</button>
-      </div>
+    <div class="room-heading">
+      <div><h1>Pineapple Social Café</h1><p id="room-name">cafe</p></div>
+      <p id="presence" aria-live="polite">0 online in this room</p>
     </div>
-    <form class="chat" id="chat">
-      <input id="message" aria-label="Chat with everyone nearby" placeholder="Chat with everyone nearby" autocomplete="off" maxlength="200" disabled>
-      <button class="primary" id="send" disabled>Send</button>
-    </form>
-    <p id="status" role="status"></p>
+  </div>
+  <main>
+    <div class="layout">
+      <section class="play" aria-label="Café lobby">
+        <div class="stage">
+          <canvas id="room" tabindex="0" aria-label="Café room. Click to walk, or use the arrow or WASD keys."></canvas>
+          <button id="stick" type="button" aria-label="Drag to walk"><span id="knob"></span></button>
+          <div class="card" id="person" hidden>
+            <div class="person-heading">
+              <img class="portrait" id="person-avatar" alt="">
+              <strong id="person-name"></strong>
+              <button id="dismiss" class="icon" type="button" aria-label="Close profile">×</button>
+            </div>
+            <div class="actions">
+              <button id="private" type="button" class="primary">Chat 1:1</button>
+              <button id="approach" type="button">Go to user</button>
+            </div>
+          </div>
+        </div>
+        <form class="chat" id="chat">
+          <input id="message" aria-label="Chat with everyone nearby" placeholder="Chat with everyone nearby" autocomplete="off" maxlength="200" disabled>
+          <button class="primary" id="send" disabled>Send</button>
+        </form>
+        <p id="status" role="status"></p>
+      </section>
+      <aside id="people" class="panel" aria-labelledby="people-title" hidden>
+        <div class="panel-title"><h2 id="people-title">People</h2><button id="people-close" class="icon" type="button" aria-label="Close People">×</button></div>
+        <div id="people-list"></div>
+      </aside>
+    </div>
   </main>
-  <dialog id="picker">
+  <div id="requests" aria-live="polite"></div>
+  <dialog id="picker" aria-labelledby="picker-title">
     <form id="customize">
-      <h2>Your café avatar</h2>
-      <canvas id="preview" width="96" height="128" aria-label="Avatar preview"></canvas>
-      <div id="parts"></div>
+      <h2 id="picker-title">Your café avatar</h2>
+      <div id="presets"></div>
       <button class="primary" id="save">Enter café</button>
     </form>
   </dialog>
