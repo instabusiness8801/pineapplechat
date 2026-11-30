@@ -11,6 +11,7 @@ const backup = require(path.join(__dirname, 'data-backup.js'));
 const accounts = require(path.join(__dirname, 'server-accounts.js'));
 const features = require(path.join(__dirname, 'server-features.js'));
 const inbox = require(path.join(__dirname, 'server-inbox.js'));
+const createWorld = require('./server-world');
 const { createRooms } = require(path.join(__dirname, 'server-rooms.js'));
 const moderation = require(path.join(__dirname, 'server-moderation.js'));
 
@@ -1189,6 +1190,18 @@ features.setReportHooks(
 app.get('/api/rooms', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ ok: true, rooms: rooms.listPublic(), limits: rooms.limits });
+});
+
+const attachWorld = createWorld({
+  enforceBan,
+  getSession: (socket) => getSessionBySocket(socket.id),
+  safety,
+  isBlocked: (a, b) => isBlockedBetween(a.id, b.id, a.sessionToken, b.sessionToken) ||
+    !!(a.accountEmail && b.accountEmail && accounts.isBlockedAccount(a.accountEmail, b.accountEmail)),
+  memberId: (socket) => {
+    const id = memberChatIdForEmail(resolveMemberEmail(socket.id));
+    return id ? id.slice('member:'.length) : null;
+  }
 });
 
 io.on('connection', (socket) => {
@@ -2845,6 +2858,7 @@ io.on('connection', (socket) => {
     const partner = getLiveSocket(partnerId);
     if (partner) partner.emit('stop-typing', { fromId: socket.id });
   });
+  attachWorld(socket);
 });
 
 const PORT = process.env.PORT || 3000;

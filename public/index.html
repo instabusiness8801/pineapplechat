@@ -107,6 +107,10 @@
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
+    html:has(#cafe-lobby[open]) { overflow: hidden }
+    #cafe-lobby { position: fixed; inset: 0; margin: 0; border: 0; padding: 0; width: 100dvw; height: 100dvh; max-width: none; max-height: none; background: #21161f }
+    #cafe-lobby-frame { display: block; width: 100%; height: 100%; border: 0 }
+
     /* ========== LIGHT — white bg · soft yellow fields · soft green fields ========== */
     :root,
     html[data-theme="light"] {
@@ -1712,6 +1716,10 @@
 
     </div>
 
+    <dialog id="cafe-lobby" aria-label="Pineapple Social Café">
+      <iframe id="cafe-lobby-frame" title="Pineapple Social Café"></iframe>
+    </dialog>
+
     <!-- MULTI-CHAT HUB: Filters + List + Chat (responsive) -->
     <div id="chat-hub" class="screen max-w-7xl mx-auto hidden">
       <div id="you-bar" class="mb-2 px-3 py-1.5 rounded-xl border theme-border theme-surface flex items-center justify-between gap-2">
@@ -1719,6 +1727,7 @@
           <span class="theme-muted">You are chatting as</span>
           <strong id="you-bar-name" class="theme-text-strong ml-1">Guest</strong>
         </div>
+        <button type="button" id="cafe-lobby-btn" class="ml-auto text-xs px-2.5 py-1.5 rounded-lg border theme-border">Café Lobby</button>
         <span id="you-bar-hidden" class="hidden text-[10px] px-2 py-0.5 rounded-full" style="background:#3f3a32;color:#fff">Hidden</span>
       </div>
       <!-- Filters -->
@@ -2619,6 +2628,7 @@
     }
 
     function applyLoggedOutLocalState() {
+      closeCafeLobby();
       intentionalLogout = true;
       clearSession();
       currentProfile = null;
@@ -4686,6 +4696,39 @@
       socket.once('profile-error', onErr);
       socket.emit('set-profile', p);
     }
+
+    const cafeDialog = document.getElementById('cafe-lobby');
+    const cafeFrame = document.getElementById('cafe-lobby-frame');
+
+    function closeCafeLobby() {
+      if (!cafeDialog.open) return;
+      if (socket && socket.connected) socket.emit('world-leave');
+      cafeDialog.close();
+      cafeFrame.removeAttribute('src');
+      delete window.cafeLobby;
+    }
+
+    cafeDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeCafeLobby();
+    });
+
+    document.getElementById('cafe-lobby-btn').addEventListener('click', () => {
+      if (!currentProfile || !sessionToken || !socket || !socket.connected || cafeDialog.open) return;
+      window.cafeLobby = {
+        socket,
+        close: closeCafeLobby,
+        openChat(player) {
+          closeCafeLobby();
+          startLivePeopleChat({
+            id: player.id, socketId: player.id, memberId: player.memberId,
+            profile: { username: player.name }
+          });
+        }
+      };
+      cafeFrame.src = '/world.html';
+      cafeDialog.showModal();
+    });
 
     function startLivePeopleChat(user) {
       const pid = chatIdForUser(user);
