@@ -4689,6 +4689,11 @@
         if (hiddenMode) socket.emit('set-hidden-mode', { hidden: true });
         updateMyUsernameChip();
         if (typeof done === 'function') done();
+        else if (canOpenDefaultCafe()) {
+          showScreen('hub');
+          saveSession();
+          openCafeLobby();
+        }
       };
       const onErr = (err) => {
         joiningAccountLive = false;
@@ -4716,7 +4721,16 @@
       closeCafeLobby();
     });
 
-    document.getElementById('cafe-lobby-btn').addEventListener('click', () => {
+    function canOpenDefaultCafe() {
+      return !chats[activeChatId] && !currentRoom && !pendingRoomInvite && !roomsModalOpen() &&
+        ['account-modal', 'settings-modal'].every((id) => document.getElementById(id).classList.contains('hidden'));
+    }
+
+    function openDefaultCafe() {
+      if (currentState === 'hub' && canOpenDefaultCafe()) openCafeLobby();
+    }
+
+    function openCafeLobby() {
       if (!currentProfile || !sessionToken || !socket || !socket.connected || cafeDialog.open) return;
       window.cafeLobby = {
         socket,
@@ -4732,7 +4746,9 @@
       };
       cafeFrame.src = '/world.html';
       cafeDialog.showModal();
-    });
+    }
+
+    document.getElementById('cafe-lobby-btn').addEventListener('click', openCafeLobby);
 
     function startLivePeopleChat(user) {
       const pid = chatIdForUser(user);
@@ -7145,6 +7161,7 @@
       if (chats[partnerId]) chats[partnerId].unread = 0;
 
       activeChatId = partnerId;
+      saveSession();
       const chatData = chats[partnerId];
 
       // Show chat area
@@ -7308,6 +7325,7 @@
         // We keep the chat data but just close the pane
       }
       activeChatId = null;
+      saveSession();
       if (chatPlaceholder) chatPlaceholder.classList.remove('hidden');
       if (activeChatArea) activeChatArea.classList.add('hidden');
       // Mobile: return to online users list
@@ -7649,6 +7667,7 @@
             showScreen('hub');
             updateMyUsernameChip();
             saveSession();
+            openDefaultCafe();
             // Re-bind email account to new session token (for friends)
             if (s && s.connected && accountAuthToken) {
               restoreAccountSession();
@@ -8423,7 +8442,7 @@
           saveSession();
           if (activeChatId && chats[activeChatId]) {
             try { switchToChat(activeChatId); } catch (e) { /* ignore */ }
-          }
+          } else openDefaultCafe();
           if (s.connected) {
             s.emit('request-online-users');
             // Deliver messages queued while this tab was away (within grace window)

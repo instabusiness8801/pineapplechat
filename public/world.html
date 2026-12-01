@@ -10,7 +10,7 @@
     * { box-sizing: border-box }
     body { margin: 0; min-height: 100dvh; background: radial-gradient(ellipse at 50% 0%, #392330, transparent 65%) }
     button, input, a { font: inherit }
-    button, a { cursor: pointer; white-space: nowrap }
+    button, a { cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent }
     button, a, input { color: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 9px 13px }
     button:hover, a:hover { border-color: var(--gold) }
     button:disabled { opacity: .55; cursor: default }
@@ -65,22 +65,43 @@
     #presets label:has(:focus-visible) { outline: 2px solid var(--gold) }
     #presets input { position: absolute; opacity: 0 }
     #presets img { width: 100%; height: clamp(42px, 11dvh, 85px); object-fit: contain }
-    #stick { touch-action: none; position: absolute; left: 12px; bottom: 12px; width: 78px; height: 78px; padding: 0; border-radius: 50%; background: #291b25ab; display: none; place-items: center }
-    #knob { width: 32px; height: 32px; border-radius: 50%; background: #ffc96add; pointer-events: none }
-    @media (pointer: coarse), (max-width: 620px), (orientation: portrait) and (max-width: 900px) { #stick { display: grid } }
+    #see-all { display: none; position: absolute; top: 9px; right: 9px; min-width: 76px; padding: 5px 12px; background: #241c26; border-color: var(--gold) }
+    #walk-hint { position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%); border-color: var(--gold); border-radius: 999px; padding: 4px 12px; font-size: .8rem; background: #291b25 }
+    #overview { position: absolute; inset: 7px; margin: 0; padding: 7px; overflow: auto; background: #1d171e; -webkit-tap-highlight-color: transparent; border: 1px solid var(--line); border-radius: 16px; z-index: 4; box-shadow: 0 0 0 100vmax #100a1199 }
+    #overview .panel-title { background: #1d171e; padding: 3px 5px 7px; border: 0 }
+    #overview h2 { font-weight: 500 }
+    #overview-map { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #120e13; cursor: pointer }
+    #overview-hint { color: var(--muted); font-size: .76rem; margin: 9px 5px 4px }
+    #overview .person-row { min-height: 50px; background: #302532 }
+    #overview .person-row strong { font-weight: 500 }
+    .stage:has(.card:not([hidden]), #overview:not([hidden])) #walk-hint { visibility: hidden }
+    #stick { touch-action: none; position: absolute; right: 13px; bottom: 13px; width: 100px; height: 100px; padding: 0; border-radius: 50%; border-color: #ffe9d0; background: #291b25; display: none; place-items: center }
+    #knob { width: 36px; height: 36px; border-radius: 50%; background: var(--gold); pointer-events: none }
+    @media (pointer: coarse), (max-width: 620px), (orientation: portrait) and (max-width: 900px) { #stick { display: grid } #see-all { display: block } }
     @media (max-width: 620px), (orientation: portrait) and (max-width: 900px) {
       body { display: grid; height: 100dvh; grid-template-rows: auto minmax(0, 1fr) }
-      header { gap: 6px; flex-wrap: wrap; padding: 9px 12px }
+      .top { background: #1d171e }
+      header { gap: 8px; flex-wrap: wrap; padding: 10px 12px 6px }
+      header button, header a { padding-block: 6px }
+      #avatar { min-width: 66px }
+      .brand { font-weight: 500 }
+      .room-heading { display: grid; grid-template-columns: 1fr auto; row-gap: 1px; padding-block: 3px 11px }
+      .room-heading > div { display: contents }
+      h1 { grid-column: 1 / -1; font-size: clamp(1.2rem, 6vw, 1.55rem) }
+      #room-name { align-self: center; margin-top: 0 }
+      #presence { padding: 4px 9px }
+      .card { padding: 9px }
+      .card .actions button { padding: 5px 12px }
+      .chat .primary { min-width: 74px }
       nav { order: 1; width: 100%; justify-content: space-between }
       nav :is(button, a) { text-align: center; flex: 1 }
       main, .room-heading { max-width: none; padding-inline: 8px }
-      main { display: grid; width: 100%; min-height: 0; margin: 0 auto; padding-bottom: max(8px, env(safe-area-inset-bottom)) }
+      main { position: relative; display: grid; width: 100%; min-height: 0; margin: 0 auto; padding-top: 6px; padding-bottom: max(8px, env(safe-area-inset-bottom)) }
       .layout { align-items: stretch; min-height: 0 }
       .play { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-height: 0 }
       #room { position: absolute; inset: 0; height: 100%; aspect-ratio: auto }
       #status:empty { display: none }
-      #stick { background: #291b257f; border-color: #ffe9d085 }
-      .panel { position: fixed; inset: 0 0 0 auto; width: min(300px, 85vw); max-height: none; border-radius: 14px 0 0 14px; box-shadow: -18px 0 45px #100a11ac; animation: panel-in 180ms ease-out }
+      .panel { position: absolute; inset: 6px 8px 60px auto; width: min(300px, 85vw); max-height: none; border-radius: 14px 0 0 14px; box-shadow: -18px 0 45px #100a11ac; animation: panel-in 180ms ease-out }
       @keyframes panel-in { from { transform: translateX(100%) } }
       @media (prefers-reduced-motion: reduce) { .panel { animation: none } }
     }
@@ -94,7 +115,7 @@
       <div class="brand"><img src="/favicon.svg" alt="">PineappleChat</div>
       <nav aria-label="PineappleChat">
         <button id="lobby-tab" type="button" aria-current="page">Lobby</button>
-        <a id="back" href="/">1:1 Chats <span id="unread" class="badge" hidden></span></a>
+        <a id="back" href="/">Chat <span id="unread" class="badge" hidden></span></a>
         <button id="people-tab" type="button" aria-expanded="false" aria-controls="people">People</button>
       </nav>
       <button id="avatar" type="button" disabled>Avatar</button>
@@ -109,6 +130,8 @@
       <section class="play" aria-label="Café lobby">
         <div class="stage">
           <canvas id="room" tabindex="0" aria-label="Café room. Click to walk, or use the arrow or WASD keys."></canvas>
+          <button id="see-all" type="button" aria-controls="overview" aria-expanded="false">See all</button>
+          <button id="walk-hint" type="button" title="Dismiss walking tip" hidden>Tap the floor to walk</button>
           <button id="stick" type="button" aria-label="Drag to walk"><span id="knob"></span></button>
           <div class="card" id="person" hidden>
             <div class="person-heading">
@@ -121,6 +144,12 @@
               <button id="approach" type="button">Go to user</button>
             </div>
           </div>
+          <section id="overview" role="dialog" aria-labelledby="overview-title" hidden>
+            <div class="panel-title"><h2 id="overview-title">See all</h2><button id="overview-close" class="icon" type="button" aria-label="Close See all">×</button></div>
+            <canvas id="overview-map" aria-label="Map of everyone visible in the café"></canvas>
+            <p id="overview-hint">Pinch also zooms. Tap a name to go to them.</p>
+            <div id="overview-people"></div>
+          </section>
         </div>
         <form class="chat" id="chat">
           <input id="message" aria-label="Chat with everyone nearby" placeholder="Chat with everyone nearby" autocomplete="off" maxlength="200" disabled>
