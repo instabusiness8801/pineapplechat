@@ -2,13 +2,18 @@
 
 const { width, height, findRoute, clearPath, clamp } = window.CafeLayout;
 const get = (id) => document.getElementById(id);
+const narrow = matchMedia('(max-width: 620px), (orientation: portrait) and (max-width: 900px)');
 const canvas = get('room');
 const ctx = canvas.getContext('2d', { alpha: false });
+const overview = get('overview');
+const map = get('overview-map');
+const mapContext = map.getContext('2d', { alpha: false });
+const touchLayout = matchMedia('(pointer: coarse), ' + narrow.media);
+const hintKey = 'pineapplechat:cafe-walk-hint';
 const assets = '/world/assets/v2/';
 const avatarKey = 'pineapplechat:cafe-avatar-v2';
 const legacyAvatarKey = 'pineapplechat:cafe-avatar-v1';
 const status = (text) => { get('status').textContent = text; };
-const narrow = matchMedia('(max-width: 620px), (orientation: portrait) and (max-width: 900px)');
 const players = new Map();
 const bubbles = new Map();
 const keys = new Set();
@@ -42,10 +47,15 @@ let pendingMove = 0;
 let cameraX = 0;
 let cameraY = 0;
 let viewport;
+let zoom = 1;
+let cameraTarget;
+let destination;
+let stageLabels = [];
+let mapLabels = [];
 let crowdDirty = true;
 let nextPeopleRefresh = 0;
 
-function rounded(x, y, w, h, radius, color) {
+function rounded(ctx, x, y, w, h, radius, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, radius);
@@ -67,7 +77,7 @@ function drawBubble(player, bubble, above, viewLeft, viewRight) {
   const h = bubble.lines.length * 17 + 12;
   const x = Math.max(viewLeft + 4, Math.min(viewRight - w - 4, player.paintX - w / 2));
   const y = Math.max(cameraY + 4, above - h - 8);
-  rounded(x, y, w, h, 9, '#fff5e8');
+  rounded(ctx, x, y, w, h, 9, '#fff5e8');
   const tail = Math.max(x + 8, Math.min(x + w - 8, player.paintX));
   ctx.beginPath();
   ctx.moveTo(tail - 5, y + h - 1);
@@ -79,7 +89,7 @@ function drawBubble(player, bubble, above, viewLeft, viewRight) {
   bubble.lines.forEach((line, i) => ctx.fillText(line, x + 11, y + 18 + i * 17));
 }
 
-function drawPlayer(player, now) {
+function drawPlayer(ctx, player, now) {
   const x = player.paintX;
   const y = player.paintY;
   const image = presets.get(player.avatar.preset).image;
@@ -107,58 +117,83 @@ function drawPlayer(player, now) {
   ctx.restore();
 }
 
-function drawLabels(sorted, me, now) {
-  const drawn = sorted.map(({ bounds: { x, y, tall, wide } }) => ({
+function drawLabels(ctx, sorted, me, now, view, allNames, isMap = false) {
+  const heads = sorted.map(({ bounds: { x, y, tall, wide } }) => ({
     left: x - wide * 0.26, right: x + wide * 0.26,
     top: y - tall, bottom: y - tall + 20
   }));
   const labels = [];
-  const { viewWidth, viewHeight } = viewport;
-  const upper = cameraY + 3;
-  const lower = cameraY + viewHeight - 24;
+  const { x: viewX, y: viewY, viewWidth, viewHeight, cssScale } = view;
+  const size = isMap || allNames ? Math.max(13, 12 / cssScale) : 13;
+  const font = size === 13 ? labelFont : `500 ${size}px system-ui`;
+  const labelHeight = size + 7;
+  const upper = viewY + 3;
+  const lower = viewY + viewHeight - labelHeight - 3;
+  const joystick = get('stick');
+  if (!isMap && touchLayout.matches && joystick.offsetWidth) {
+    heads.push({
+      left: viewX + (joystick.offsetLeft - view.left / view.dpr) / cssScale,
+      right: viewX + (joystick.offsetLeft + joystick.offsetWidth - view.left / view.dpr) / cssScale,
+      top: viewY + (joystick.offsetTop - view.top / view.dpr) / cssScale,
+      bottom: viewY + (joystick.offsetTop + joystick.offsetHeight - view.top / view.dpr) / cssScale
+    });
+  }
   const priority = (player) => player.id === self || player.id === selected ? 2 :
     Number(bubbles.get(player.id)?.expires > now);
   for (const player of [...sorted].sort((a, b) => priority(b) - priority(a))) {
     const { x, y, tall } = player.bounds;
-    if (x < cameraX - 12 || x > cameraX + viewWidth + 12 ||
-        y < cameraY || y - tall > cameraY + viewHeight) continue;
+    if (x < viewX - 12 || x > viewX + viewWidth + 12 || y < viewY || y - tall > viewY + viewHeight) continue;
     const bubble = bubbles.get(player.id);
-    if (bubble && bubble.expires <= now) bubbles.delete(player.id);
     const speaking = bubble?.expires > now;
-    if (narrow.matches && me && player !== me && player.id !== selected && !speaking &&
+    if (!allNames && touchLayout.matches && me && player !== me && player.id !== selected && !speaking &&
         Math.hypot(player.x - me.x, player.y - me.y) > 125) continue;
-    ctx.font = labelFont;
-    const label = player.id === self ? player.name + ' · You' : player.name;
+    ctx.font = font;
+    const label = player.id === self ? (touchLayout.matches ? 'You' : player.name + ' · You') : player.name;
     const w = Math.min(viewWidth - 6, 234, ctx.measureText(label).width + 14);
-    const head = Math.max(upper, Math.min(lower, y - tall - 26));
+    const anchorY = y - tall - 4;
+    const head = Math.max(upper, Math.min(lower, anchorY - labelHeight - 2));
     let position;
-    for (const shift of [0, -38, 38, -76, 76, -114, 114]) {
-      const left = Math.max(cameraX + 3, Math.min(cameraX + viewWidth - w - 3, x - w / 2 + shift));
-      const overlaps = (top) => drawn.some((rect) => left < rect.right && left + w > rect.left &&
-        top < rect.bottom && top + 21 > rect.top);
+    // Try nearby positions first. A shifted label gets a line back to its own avatar.
+    for (const shift of [0, -1, 1, -2, 2, -3, 3]) {
+      const left = Math.max(viewX + 3, Math.min(viewX + viewWidth - w - 3, x - w / 2 + shift * (w / 2 + 8)));
+      const overlaps = (top) => heads.some((rect) => left < rect.right && left + w > rect.left &&
+        top < rect.bottom && top + labelHeight + 2 > rect.top);
       let top = head;
-      while (top >= upper && overlaps(top)) top -= 23;
+      while (top >= upper && overlaps(top)) top -= labelHeight + 3;
       if (top < upper) {
-        top = head + 23;
-        while (top <= lower && overlaps(top)) top += 23;
+        top = head + labelHeight + 3;
+        while (top <= lower && overlaps(top)) top += labelHeight + 3;
       }
-      if (top >= upper && top <= lower &&
-          (!position || Math.abs(top - head) < Math.abs(position.top - head))) position = { left, top };
-      if (top === head) break;
+      if (top >= upper && top <= lower) {
+        const distance = Math.hypot(left + w / 2 - x, top - head);
+        if (!position || distance < position.distance) position = { left, top, distance };
+      }
+      if (shift && top === head) break;
+      if (!shift && top === head && position) break;
     }
     if (!position) continue;
     const { left, top } = position;
-    drawn.push({ left, right: left + w, top, bottom: top + 21 });
-    labels.push({ left, top, w, label, own: player.id === self });
-    if (speaking) drawBubble(player, bubble, top, cameraX, cameraX + viewWidth);
+    const rect = { left, right: left + w, top, bottom: top + labelHeight, id: player.id };
+    heads.push(rect);
+    labels.push({ ...rect, w, label, x, anchorY });
+    if (!isMap && speaking) drawBubble(player, bubble, top, viewX, viewX + viewWidth);
   }
-  ctx.font = labelFont;
-  for (const { left, top, w, label, own } of labels) {
-    rounded(left, top, w, 20, 7, '#281b25ea');
-    ctx.fillStyle = own ? '#ffc96a' : '#fff4e8';
+  for (const { left, top, bottom, w, label, id, x, anchorY } of labels) {
+    if (Math.abs(left + w / 2 - x) > w / 2 || Math.abs(bottom - anchorY) > 10) {
+      ctx.strokeStyle = '#ffe6bb';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.max(left + 4, Math.min(left + w - 4, x)), anchorY < top ? top : bottom);
+      ctx.lineTo(x, Math.max(upper, Math.min(viewY + viewHeight - 2, anchorY)));
+      ctx.stroke();
+    }
+    rounded(ctx, left, top, w, labelHeight, 7, '#281b25f5');
+    ctx.fillStyle = id === self ? '#ffc96a' : '#fff4e8';
+    ctx.font = font;
     ctx.textAlign = 'center';
-    ctx.fillText(label, left + w / 2, top + 14, w - 8);
+    ctx.fillText(label, left + w / 2, top + size + 1, w - 8);
   }
+  return labels;
 }
 
 function spreadCrowd() {
@@ -190,13 +225,52 @@ function resize() {
   const h = canvas.clientHeight;
   if (!w || !h) return;
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const scale = narrow.matches ? Math.max(w / width, h / height) : Math.min(w / width, h / height);
-  const viewWidth = Math.min(width, w / scale);
-  const viewHeight = Math.min(height, h / scale);
-  viewport = { scale: scale * dpr, viewWidth, viewHeight,
-    left: (w - viewWidth * scale) / 2 * dpr, top: (h - viewHeight * scale) / 2 * dpr };
+  const pixelWidth = Math.round(w * dpr);
+  const pixelHeight = Math.round(h * dpr);
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+  const fit = Math.min(w / width, h / height);
+  const cover = narrow.matches || touchLayout.matches ? Math.max(w / width, h / height) : fit;
+  const cssScale = fit + (cover - fit) * zoom;
+  const viewWidth = Math.min(width, w / cssScale);
+  const viewHeight = Math.min(height, h / cssScale);
+  viewport = { scale: cssScale * dpr, cssScale, dpr, viewWidth, viewHeight,
+    left: (w - viewWidth * cssScale) / 2 * dpr, top: (h - viewHeight * cssScale) / 2 * dpr };
+}
+
+function drawOverview(sorted, me, now) {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const cssScale = map.clientWidth / width;
+  if (!cssScale) return;
+  const scale = cssScale * dpr;
+  const pixelWidth = Math.round(width * scale);
+  const pixelHeight = Math.round(height * scale);
+  if (map.width !== pixelWidth) map.width = pixelWidth;
+  if (map.height !== pixelHeight) map.height = pixelHeight;
+  mapContext.setTransform(map.width / width, 0, 0, map.height / height, 0, 0);
+  mapContext.drawImage(background, 0, 0, width, height);
+  const visible = hidden ? sorted.filter((player) => player !== me) : sorted;
+  visible.forEach((player) => drawPlayer(mapContext, player, now));
+  mapLabels = drawLabels(mapContext, visible, me, now,
+    { x: 0, y: 0, viewWidth: width, viewHeight: height, cssScale }, true, true);
+}
+
+function drawDestination(me) {
+  if (!destination || !me) return;
+  const { x, y, end } = destination;
+  if (Math.hypot(end[0] - me.drawX, end[1] - me.drawY) < 2) {
+    destination = null;
+    return;
+  }
+  ctx.beginPath();
+  ctx.ellipse(x, y, 13, 6, 0, 0, 2 * Math.PI);
+  ctx.strokeStyle = '#ffc96a';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 3.5, 0, 2 * Math.PI);
+  ctx.fillStyle = '#ffc96a';
+  ctx.fill();
 }
 
 function render(now) {
@@ -212,12 +286,16 @@ function render(now) {
     player.spreadY += (player.offset[1] - player.spreadY) * blend;
     [player.paintX, player.paintY] = clamp(player.drawX + player.spreadX, player.drawY + player.spreadY);
   }
+  for (const [id, bubble] of bubbles) if (bubble.expires <= now) bubbles.delete(id);
   if (viewport) {
     const { scale, viewWidth, viewHeight, left, top } = viewport;
-    cameraX = Math.max(0, Math.min(width - viewWidth, (me?.drawX ?? width / 2) - viewWidth / 2));
-    // Follow around the middle of the sprite so there is room above its feet for its label.
-    const focusY = me ? me.drawY - height * 0.165 : height / 2;
-    cameraY = Math.max(0, Math.min(height - viewHeight, focusY - viewHeight / 2));
+    const peer = players.get(cameraTarget);
+    const focusX = peer?.paintX ?? me?.drawX ?? width / 2;
+    const focusY = (peer?.paintY ?? me?.drawY ?? height * 0.665) - height * 0.165;
+    const targetX = Math.max(0, Math.min(width - viewWidth, focusX - viewWidth / 2));
+    const targetY = Math.max(0, Math.min(height - viewHeight, focusY - viewHeight / 2));
+    cameraX = peer ? Math.min(width - viewWidth, cameraX + (targetX - cameraX) * blend) : targetX;
+    cameraY = peer ? Math.min(height - viewHeight, cameraY + (targetY - cameraY) * blend) : targetY;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#120e13';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -228,13 +306,16 @@ function render(now) {
     ctx.setTransform(scale, 0, 0, scale, left - cameraX * scale, top - cameraY * scale);
     ctx.drawImage(background, 0, 0, width, height);
     const sorted = [...players.values()].sort((a, b) => a.paintY - b.paintY);
-    sorted.forEach((player) => drawPlayer(player, now));
-    drawLabels(sorted, me, now);
+    drawDestination(me);
+    sorted.forEach((player) => drawPlayer(ctx, player, now));
+    stageLabels = drawLabels(ctx, sorted, me, now, { ...viewport, x: cameraX, y: cameraY },
+      touchLayout.matches && zoom < 1 && viewWidth >= width * 0.8 && viewHeight >= height * 0.8);
     ctx.restore();
+    if (!overview.hidden) drawOverview(sorted, me, now);
   }
   if (now >= nextPeopleRefresh) {
     nextPeopleRefresh = now + 350;
-    if (!get('people').hidden) syncPeople();
+    if (!get('people').hidden || !overview.hidden) syncPeople();
     const unread = bridge.unread?.() || 0;
     get('unread').hidden = !unread;
     get('unread').textContent = unread > 99 ? '99+' : unread;
@@ -285,6 +366,7 @@ function clearRoom(message) {
   for (const id of toasts.keys()) dismissToast(id);
   self = null;
   route = [];
+  destination = null;
   traveling = false;
   pendingMove = 0;
   setChatState();
@@ -306,7 +388,12 @@ function move(me, now) {
     dx += direction[key][0];
     dy += direction[key][1];
   }
-  if (dx || dy) route = [];
+  if (dx || dy) {
+    route = [];
+    destination = null;
+    cameraTarget = null;
+    dismissWalkHint();
+  }
   else {
     while (route.length && Math.hypot(route[0][0] - me.x, route[0][1] - me.y) < 0.01) route.shift();
     if (!route.length) return;
@@ -319,7 +406,7 @@ function move(me, now) {
   const y = me.y + dy * step / distance;
   const next = [clamp(x, y), clamp(x, me.y), clamp(me.x, y)].find(([tx, ty]) =>
     Math.hypot(tx - me.x, ty - me.y) > 0.001 && clearPath(me.x, me.y, tx, ty));
-  if (!next) { route = []; return; }
+  if (!next) { route = []; destination = null; return; }
   lastMove = now;
   pendingMove = now + 300;
   socket.volatile.emit('world-move', { x: next[0], y: next[1] });
@@ -329,6 +416,8 @@ function selectPlayer(id) {
   const player = players.get(id);
   selected = player ? id : null;
   get('person').hidden = !player;
+  get('see-all').hidden = !!player;
+  if (!player) cameraTarget = null;
   if (!player) return;
   get('person-name').textContent = player.name;
   get('person-avatar').src = presets.get(player.avatar.preset).srcSmall;
@@ -340,6 +429,40 @@ function togglePeople(open) {
   get('lobby-tab').toggleAttribute('aria-current', !open);
   if (!open) get('lobby-tab').setAttribute('aria-current', 'page');
   if (open) syncPeople();
+}
+
+function toggleOverview(open) {
+  if (open) togglePeople(false);
+  for (const id of ['room', 'stick', 'see-all', 'walk-hint']) get(id).inert = open;
+  overview.hidden = !open;
+  get('see-all').setAttribute('aria-expanded', String(open));
+  const host = open ? get('overview-people') : get('people');
+  host.append(get('people-list'));
+  if (open) {
+    selectPlayer(null);
+    syncPeople();
+    get('overview-close').focus();
+  }
+}
+
+function focusPlayer(id) {
+  if (!players.has(id) || id === self) return;
+  if (!overview.hidden) toggleOverview(false);
+  if (touchLayout.matches) {
+    togglePeople(false);
+    zoom = 1;
+    resize();
+    cameraTarget = id;
+  }
+  selectPlayer(id);
+  if (touchLayout.matches) get('dismiss').focus({ preventScroll: true });
+}
+
+function dismissWalkHint() {
+  const hint = get('walk-hint');
+  if (hint.hidden) return;
+  hint.hidden = true;
+  try { localStorage.setItem(hintKey, '1'); } catch {}
 }
 
 function syncPeople() {
@@ -359,13 +482,7 @@ function syncPeople() {
       const hint = document.createElement('small');
       text.append(name, hint);
       row.append(picture, text);
-      row.onclick = () => {
-        selectPlayer(player.id);
-        if (narrow.matches) {
-          togglePeople(false);
-          get('dismiss').focus();
-        }
-      };
+      row.onclick = () => focusPlayer(player.id);
       list.append(row);
       rows.set(player.id, { row, picture, name, hint });
     }
@@ -451,27 +568,106 @@ function showRequest({ id, name }) {
   get('requests').append(toast);
 }
 
-function setupControls() {
+function playerAt(x, y, labels, isMap = false) {
+  const label = [...labels].reverse().find(({ left, right, top, bottom }) =>
+    x >= left && x <= right && y >= top && y <= bottom);
+  if (label && players.has(label.id)) return players.get(label.id);
+  return [...players.values()].filter((player) => {
+    const box = player.bounds;
+    return (!isMap || !hidden || player.id !== self) && box &&
+      Math.abs(box.x - x) < Math.max(12, box.wide * 0.35) &&
+      y > box.y - box.tall && y < box.y + 5;
+  }).sort((a, b) => b.paintY - a.paintY)[0];
+}
+
+function tapStage(event) {
+  const me = players.get(self);
+  if (!me || !viewport) return;
+  const bounds = canvas.getBoundingClientRect();
+  const { left, top, scale, viewWidth, viewHeight } = viewport;
+  const x = cameraX + ((event.clientX - bounds.left) * canvas.width / bounds.width - left) / scale;
+  const y = cameraY + ((event.clientY - bounds.top) * canvas.height / bounds.height - top) / scale;
+  if (x < cameraX || x > cameraX + viewWidth || y < cameraY || y > cameraY + viewHeight) return;
+  const other = playerAt(x, y, stageLabels);
+  if (other === me) return;
+  selectPlayer(other?.id);
+  route = other || traveling ? [] : findRoute(me, x, y);
+  destination = route.length ? { x, y, end: route.at(-1) } : null;
+  if (destination) dismissWalkHint();
+}
+
+function setupStageGestures() {
+  const touches = new Map();
+  let pinch;
+  let wasPinching = false;
+  const distance = () => {
+    const [a, b] = touches.values();
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  };
+
   canvas.addEventListener('pointerdown', (event) => {
-    const me = players.get(self);
-    if (!me || !viewport) return;
-    const bounds = canvas.getBoundingClientRect();
-    const { left, top, scale, viewWidth, viewHeight } = viewport;
-    const x = cameraX + ((event.clientX - bounds.left) * canvas.width / bounds.width - left) / scale;
-    const y = cameraY + ((event.clientY - bounds.top) * canvas.height / bounds.height - top) / scale;
-    if (x < cameraX || x > cameraX + viewWidth || y < cameraY || y > cameraY + viewHeight) return;
-    const other = [...players.values()].filter((player) => {
-      const box = player.bounds;
-      return player !== me && box && Math.abs(box.x - x) < Math.max(12, box.wide * 0.35) &&
-        y > box.y - box.tall && y < box.y + 5;
-    }).sort((a, b) => b.paintY - a.paintY)[0];
-    selectPlayer(other?.id);
-    route = other || traveling ? [] : findRoute(me, x, y);
+    if (event.pointerType !== 'touch') {
+      if (event.button === 0) tapStage(event);
+      return;
+    }
+    if (!touches.size) wasPinching = false;
+    touches.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY,
+      downX: event.clientX, downY: event.clientY });
+    canvas.setPointerCapture(event.pointerId);
+    if (touches.size === 2 && touchLayout.matches) {
+      pinch = { distance: Math.max(1, distance()), scale: viewport?.cssScale };
+      wasPinching = true;
+    }
   });
+  canvas.addEventListener('pointermove', (event) => {
+    const touch = touches.get(event.pointerId);
+    if (!touch) return;
+    Object.assign(touch, { clientX: event.clientX, clientY: event.clientY });
+    if (!pinch?.scale || touches.size < 2) return;
+    const w = canvas.clientWidth / width;
+    const h = canvas.clientHeight / height;
+    const fit = Math.min(w, h);
+    const range = Math.max(w, h) - fit;
+    if (!range) return;
+    const fraction = (pinch.scale * distance() / pinch.distance - fit) / range;
+    zoom = Math.max(0, Math.min(1, fraction));
+    if (zoom === 1) cameraTarget = null;
+    resize();
+  });
+  function endTouch(event) {
+    const start = touches.get(event.pointerId);
+    if (!start) return;
+    touches.delete(event.pointerId);
+    if (touches.size < 2) pinch = null;
+    if (!wasPinching && event.type === 'pointerup' &&
+        Math.hypot(event.clientX - start.downX, event.clientY - start.downY) < 12) tapStage(event);
+  }
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, endTouch);
+}
+
+function setupControls() {
+  setupStageGestures();
+  try { get('walk-hint').hidden = localStorage.getItem(hintKey) === '1' || !touchLayout.matches; } catch {}
+  get('walk-hint').onclick = dismissWalkHint;
+  get('see-all').onclick = () => toggleOverview(true);
+  get('overview-close').onclick = () => { toggleOverview(false); get('see-all').focus(); };
+  map.onclick = (event) => {
+    const bounds = map.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) * width / bounds.width;
+    const y = (event.clientY - bounds.top) * height / bounds.height;
+    focusPlayer(playerAt(x, y, mapLabels, true)?.id);
+  };
   get('dismiss').onclick = () => selectPlayer(null);
-  get('people-tab').onclick = () => togglePeople(get('people').hidden);
+  get('people-tab').onclick = () => { toggleOverview(false); togglePeople(get('people').hidden); };
   get('people-close').onclick = () => { togglePeople(false); get('people-tab').focus(); };
-  get('lobby-tab').onclick = () => { togglePeople(false); selectPlayer(null); canvas.focus(); };
+  get('lobby-tab').onclick = () => {
+    toggleOverview(false);
+    togglePeople(false);
+    selectPlayer(null);
+    zoom = 1;
+    resize();
+    canvas.focus();
+  };
   get('private').onclick = () => { if (selected) bridge.openChat(players.get(selected)); };
   get('approach').onclick = () => {
     if (!selected || hidden || traveling) return;
@@ -482,11 +678,12 @@ function setupControls() {
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     if (key === 'escape' && !get('picker').open) {
-      if (selected) selectPlayer(null);
+      if (!overview.hidden) get('overview-close').click();
+      else if (selected) selectPlayer(null);
       else if (!get('people').hidden) togglePeople(false);
       else bridge.close();
     }
-    if (!Object.hasOwn(direction, key) || event.target.matches?.('input, button, a') || get('picker').open) return;
+    if (!Object.hasOwn(direction, key) || event.target.matches?.('input, button, a') || get('picker').open || !overview.hidden) return;
     event.preventDefault();
     keys.add(key);
   });
@@ -561,6 +758,8 @@ async function start() {
       if (typeof data.traveling === 'boolean') {
         traveling = data.traveling;
         route = [];
+        destination = null;
+        if (traveling) cameraTarget = null;
         get('approach').disabled = !!hidden || traveling;
       }
       if (data.message) status(data.message);
