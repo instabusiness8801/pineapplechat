@@ -11,6 +11,7 @@ const backup = require(path.join(__dirname, 'data-backup.js'));
 const accounts = require(path.join(__dirname, 'server-accounts.js'));
 const features = require(path.join(__dirname, 'server-features.js'));
 const inbox = require(path.join(__dirname, 'server-inbox.js'));
+const createWorld = require('./server-world');
 const { createRooms } = require(path.join(__dirname, 'server-rooms.js'));
 const moderation = require(path.join(__dirname, 'server-moderation.js'));
 
@@ -1191,6 +1192,49 @@ app.get('/api/rooms', (req, res) => {
   res.json({ ok: true, rooms: rooms.listPublic(), limits: rooms.limits });
 });
 
+function startLivePair(socket, targetSocket, targetSess, targetId, approach = false) {
+  const myProfile = socket.profile;
+  const theirProfile = targetSess.profile;
+  const theirToken = socketToSession.get(targetSocket.id) || sessionTokenOf(targetSess);
+
+  noteStealthReveal(socket, targetId);
+  const meMeta = senderPublicMeta(socket);
+  const theirMeta = senderPublicMeta(targetSocket);
+  socket.emit('chat-started', {
+    ...(approach ? { cafeApproach: true } : {}),
+    partnerId: theirMeta.partnerId || targetSocket.id,
+    partnerProfile: theirProfile,
+    partnerSessionToken: theirToken,
+    hidden: theirMeta.hidden,
+    registered: theirMeta.registered,
+    memberId: theirMeta.memberId
+  });
+  targetSocket.emit('chat-started', {
+    ...(approach ? { cafeApproach: true } : {}),
+    partnerId: meMeta.partnerId || socket.id,
+    partnerProfile: myProfile,
+    partnerSessionToken: socket.sessionToken,
+    hidden: meMeta.hidden,
+    registered: meMeta.registered,
+    memberId: meMeta.memberId
+  });
+
+  broadcastStats();
+}
+
+const attachWorld = createWorld({
+  enforceBan,
+  getSession: (socket) => getSessionBySocket(socket.id),
+  safety,
+  startApproachChat: (a, b) => startLivePair(a, b, getSessionBySocket(b.id), b.id, true),
+  isBlocked: (a, b) => isBlockedBetween(a.id, b.id, a.sessionToken, b.sessionToken) ||
+    !!(a.accountEmail && b.accountEmail && accounts.isBlockedAccount(a.accountEmail, b.accountEmail)),
+  memberId: (socket) => {
+    const id = memberChatIdForEmail(resolveMemberEmail(socket.id));
+    return id ? id.slice('member:'.length) : null;
+  }
+});
+
 io.on('connection', (socket) => {
   console.log(`[connect] ${socket.id}`);
 
@@ -1617,31 +1661,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const myProfile = socket.profile;
-    const theirProfile = targetSess.profile;
-    const theirToken = theirTok;
-
-    noteStealthReveal(socket, targetId);
-    const meMeta = senderPublicMeta(socket);
-    const theirMeta = senderPublicMeta(targetSocket);
-    socket.emit('chat-started', {
-      partnerId: theirMeta.partnerId || targetSocket.id,
-      partnerProfile: theirProfile,
-      partnerSessionToken: theirToken,
-      hidden: theirMeta.hidden,
-      registered: theirMeta.registered,
-      memberId: theirMeta.memberId
-    });
-    targetSocket.emit('chat-started', {
-      partnerId: meMeta.partnerId || socket.id,
-      partnerProfile: myProfile,
-      partnerSessionToken: socket.sessionToken,
-      hidden: meMeta.hidden,
-      registered: meMeta.registered,
-      memberId: meMeta.memberId
-    });
-
-    broadcastStats();
+    startLivePair(socket, targetSocket, targetSess, targetId);
   });
 
   socket.on('send-message-to', (data) => {
@@ -2845,6 +2865,7 @@ io.on('connection', (socket) => {
     const partner = getLiveSocket(partnerId);
     if (partner) partner.emit('stop-typing', { fromId: socket.id });
   });
+  attachWorld(socket);
 });
 
 const PORT = process.env.PORT || 3000;

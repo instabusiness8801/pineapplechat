@@ -1,0 +1,359 @@
+{
+  "body-porcelain": {
+    "sheet": "avatar-parts.png",
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 128
+  },
+  "body-peach": {
+    "sheet": "avatar-parts.png",
+    "x": 96,
+    "y": 0,
+    "w": 96,
+    "h": 128
+  },
+  "body-sand": {
+    "sheet": "avatar-parts.png",
+    "x": 192,
+    "y": 0,
+    "w": 96,
+    "h": 128
+  },
+  "body-amber": {
+    "sheet": "avatar-parts.png",
+    "x": 288,
+    "y": 0,
+    "w": 96,
+    "h": 128
+  },
+  "body-umber": {
+    "sheet": "avatar-parts.png",
+    "x": 384,
+    "y": 0,
+    "w": 96,
+    "h": 128
+  },
+  "body-ebony": {
+    "sheet": "avatar-parts.png",
+    "x": 480,
+    "y": 0,
+    "w": 96,
+    "h": 128
+  },
+  "face-smile": {
+    "sheet": "avatar-parts.png",
+    "x": 576,
+    "y": 0,
+    "w": 96,
+    "h": 128
+  },
+  "face-calm": {
+    "sheet": "avatar-parts.png",
+    "x": 672,
+    "y": 0,
+    "w": 96,
+    "h": 128
+  },
+  "face-cheerful": {
+    "sheet": "avatar-parts.png",
+    "x": 0,
+    "y": 128,
+    "w": 96,
+    "h": 128
+  },
+  "face-curious": {
+    "sheet": "avatar-parts.png",
+    "x": 96,
+    "y": 128,
+    "w": 96,
+    "h": 128
+  },
+  "face-freckles": {
+    "sheet": "avatar-parts.png",
+    "x": 192,
+    "y": 128,
+    "w": 96,
+    "h": 128
+  },
+  "hair-side-part": {
+    "sheet": "avatar-parts.png",
+    "x": 288,
+    "y": 128,
+    "w": 96,
+    "h": 128
+  },
+  "hair-coils": {
+    "sheet": "avatar-parts.png",
+    "x": 384,
+    "y": 128,
+    "w": 96,
+    "h": 128
+  },
+  "hair-bob": {
+    "sheet": "avatar-parts.png",
+    "x": 480,
+    "y": 128,
+    "w": 96,
+    "h": 128
+  },
+  "hair-bun": {
+    "sheet": "avatar-parts.png",
+    "x": 576,
+    "y": 128,
+    "w": 96,
+    "h": 128
+  },
+  "hair-waves": {
+    "sheet": "avatar-parts.png",
+    "x": 672,
+    "y": 128,
+    "w": 96,
+    "h": 128
+  },
+  "hair-cropped": {
+    "sheet": "avatar-parts.png",
+    "x": 0,
+    "y": 256,
+    "w": 96,
+    "h": 128
+  },
+  "hair-long": {
+    "sheet": "avatar-parts.png",
+    "x": 96,
+    "y": 256,
+    "w": 96,
+    "h": 128
+  },
+  "hair-swept": {
+    "sheet": "avatar-parts.png",
+    "x": 192,
+    "y": 256,
+    "w": 96,
+    "h": 128
+  },
+  "hair-locs": {
+    "sheet": "avatar-parts.png",
+    "x": 288,
+    "y": 256,
+    "w": 96,
+    "h": 128
+  },
+  "top-tee": {
+    "sheet": "avatar-parts.png",
+    "x": 384,
+    "y": 256,
+    "w": 96,
+    "h": 128
+  },
+  "top-polo": {
+    "sheet": "avatar-parts.png",
+    "x": 480,
+    "y": 256,
+    "w": 96,
+    "h": 128
+  },
+  "top-cardigan": {
+    "sheet": "avatar-parts.png",
+    "x": 576,
+    "y": 256,
+    "w": 96,
+    "h": 128
+  },
+  "top-hoodie": {
+    "sheet": "avatar-parts.png",
+    "x": 672,
+    "y": 256,
+    "w": 96,
+    "h": 128
+  },
+  "top-henley": {
+    "sheet": "avatar-parts.png",
+    "x": 0,
+    "y": 384,
+    "w": 96,
+    "h": 128
+  },
+  "top-camp-shirt": {
+    "sheet": "avatar-parts.png",
+    "x": 96,
+    "y": 384,
+    "w": 96,
+    "h": 128
+  },
+  "top-crewneck": {
+    "sheet": "avatar-parts.png",
+    "x": 192,
+    "y": 384,
+    "w": 96,
+    "h": 128
+  },
+  "pants-denim": {
+    "sheet": "avatar-parts.png",
+    "x": 288,
+    "y": 384,
+    "w": 96,
+    "h": 128
+  },
+  "pants-chinos": {
+    "sheet": "avatar-parts.png",
+    "x": 384,
+    "y": 384,
+    "w": 96,
+    "h": 128
+  },
+  "pants-olive": {
+    "sheet": "avatar-parts.png",
+    "x": 480,
+    "y": 384,
+    "w": 96,
+    "h": 128
+  },
+  "pants-charcoal": {
+    "sheet": "avatar-parts.png",
+    "x": 576,
+    "y": 384,
+    "w": 96,
+    "h": 128
+  },
+  "pants-corduroy": {
+    "sheet": "avatar-parts.png",
+    "x": 672,
+    "y": 384,
+    "w": 96,
+    "h": 128
+  },
+  "shoes-sneakers": {
+    "sheet": "avatar-parts.png",
+    "x": 0,
+    "y": 512,
+    "w": 96,
+    "h": 128
+  },
+  "shoes-loafers": {
+    "sheet": "avatar-parts.png",
+    "x": 96,
+    "y": 512,
+    "w": 96,
+    "h": 128
+  },
+  "shoes-boots": {
+    "sheet": "avatar-parts.png",
+    "x": 192,
+    "y": 512,
+    "w": 96,
+    "h": 128
+  },
+  "shoes-canvas": {
+    "sheet": "avatar-parts.png",
+    "x": 288,
+    "y": 512,
+    "w": 96,
+    "h": 128
+  },
+  "accessory-round-glasses": {
+    "sheet": "avatar-parts.png",
+    "x": 384,
+    "y": 512,
+    "w": 96,
+    "h": 128
+  },
+  "accessory-square-glasses": {
+    "sheet": "avatar-parts.png",
+    "x": 480,
+    "y": 512,
+    "w": 96,
+    "h": 128
+  },
+  "accessory-cap": {
+    "sheet": "avatar-parts.png",
+    "x": 576,
+    "y": 512,
+    "w": 96,
+    "h": 128
+  },
+  "accessory-bag": {
+    "sheet": "avatar-parts.png",
+    "x": 672,
+    "y": 512,
+    "w": 96,
+    "h": 128
+  },
+  "sofa-loveseat": {
+    "sheet": "furniture.png",
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 112
+  },
+  "sofa-three-seat": {
+    "sheet": "furniture.png",
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 112
+  },
+  "table-round": {
+    "sheet": "furniture.png",
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 112
+  },
+  "table-square": {
+    "sheet": "furniture.png",
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 112
+  },
+  "stool-bar": {
+    "sheet": "furniture.png",
+    "x": 0,
+    "y": 112,
+    "w": 160,
+    "h": 112
+  },
+  "lamp-floor": {
+    "sheet": "furniture.png",
+    "x": 160,
+    "y": 112,
+    "w": 160,
+    "h": 112
+  },
+  "plant-broadleaf": {
+    "sheet": "furniture.png",
+    "x": 320,
+    "y": 112,
+    "w": 160,
+    "h": 112
+  },
+  "plant-snake": {
+    "sheet": "furniture.png",
+    "x": 480,
+    "y": 112,
+    "w": 160,
+    "h": 112
+  },
+  "floor-wood": {
+    "sheet": "furniture.png",
+    "x": 0,
+    "y": 224,
+    "w": 160,
+    "h": 112
+  },
+  "bar-counter": {
+    "sheet": "furniture.png",
+    "x": 160,
+    "y": 224,
+    "w": 160,
+    "h": 112
+  },
+  "sign-neon-pineapple": {
+    "sheet": "furniture.png",
+    "x": 320,
+    "y": 224,
+    "w": 160,
+    "h": 112
+  }
+}

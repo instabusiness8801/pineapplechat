@@ -1,0 +1,114 @@
+[
+  {
+    "id": "a01",
+    "label": "White shirt & sunglasses",
+    "gender": "m",
+    "src": "/world/assets/v2/avatars/a01.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a01.webp"
+  },
+  {
+    "id": "a02",
+    "label": "Black top & long hair",
+    "gender": "f",
+    "src": "/world/assets/v2/avatars/a02.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a02.webp"
+  },
+  {
+    "id": "a03",
+    "label": "Dark tee & olive chinos",
+    "gender": "m",
+    "src": "/world/assets/v2/avatars/a03.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a03.webp"
+  },
+  {
+    "id": "a04",
+    "label": "Mustard kurti & jeans",
+    "gender": "f",
+    "src": "/world/assets/v2/avatars/a04.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a04.webp"
+  },
+  {
+    "id": "a05",
+    "label": "White shirt & black trousers",
+    "gender": "f",
+    "src": "/world/assets/v2/avatars/a05.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a05.webp"
+  },
+  {
+    "id": "a06",
+    "label": "Navy hoodie & joggers",
+    "gender": "m",
+    "src": "/world/assets/v2/avatars/a06.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a06.webp"
+  },
+  {
+    "id": "a07",
+    "label": "Floral dress & denim jacket",
+    "gender": "f",
+    "src": "/world/assets/v2/avatars/a07.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a07.webp"
+  },
+  {
+    "id": "a08",
+    "label": "Light blue kurta & jeans",
+    "gender": "m",
+    "src": "/world/assets/v2/avatars/a08.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a08.webp"
+  },
+  {
+    "id": "a09",
+    "label": "Red top & white jeans",
+    "gender": "f",
+    "src": "/world/assets/v2/avatars/a09.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a09.webp"
+  },
+  {
+    "id": "a10",
+    "label": "Leather jacket & black jeans",
+    "gender": "m",
+    "src": "/world/assets/v2/avatars/a10.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a10.webp"
+  },
+  {
+    "id": "a11",
+    "label": "Green salwar suit",
+    "gender": "f",
+    "src": "/world/assets/v2/avatars/a11.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a11.webp"
+  },
+  {
+    "id": "a12",
+    "label": "Beige polo & glasses",
+    "gender": "m",
+    "src": "/world/assets/v2/avatars/a12.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a12.webp"
+  },
+  {
+    "id": "a13",
+    "label": "Pastel sweatshirt & joggers",
+    "gender": "f",
+    "src": "/world/assets/v2/avatars/a13.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a13.webp"
+  },
+  {
+    "id": "a14",
+    "label": "Checked shirt & khaki pants",
+    "gender": "m",
+    "src": "/world/assets/v2/avatars/a14.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a14.webp"
+  },
+  {
+    "id": "a15",
+    "label": "Black blazer & jeans",
+    "gender": "f",
+    "src": "/world/assets/v2/avatars/a15.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a15.webp"
+  },
+  {
+    "id": "a16",
+    "label": "White tee, denim jacket & cap",
+    "gender": "m",
+    "src": "/world/assets/v2/avatars/a16.png",
+    "srcSmall": "/world/assets/v2/avatars/sm/a16.webp"
+  }
+]
