@@ -65,8 +65,8 @@
     #presets label:has(:focus-visible) { outline: 2px solid var(--gold) }
     #presets input { position: absolute; opacity: 0 }
     #presets img { width: 100%; height: clamp(42px, 11dvh, 85px); object-fit: contain }
-    #see-all { display: none; position: absolute; top: 9px; right: 9px; min-width: 76px; padding: 5px 12px; background: #241c26; border-color: var(--gold) }
-    #walk-hint { position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%); border-color: var(--gold); border-radius: 999px; padding: 4px 12px; font-size: .8rem; background: #291b25 }
+    #see-all { display: none; position: absolute; z-index: 1; top: 9px; right: 9px; min-width: 76px; padding: 5px 12px; background: #241c26; border-color: var(--gold) }
+    #walk-hint { position: absolute; left: 13px; bottom: 108px; border-color: var(--gold); border-radius: 999px; padding: 4px 12px; font-size: .8rem; background: #291b25 }
     #overview { position: absolute; inset: 7px; margin: 0; padding: 7px; overflow: auto; background: #1d171e; -webkit-tap-highlight-color: transparent; border: 1px solid var(--line); border-radius: 16px; z-index: 4; box-shadow: 0 0 0 100vmax #100a1199 }
     #overview .panel-title { background: #1d171e; padding: 3px 5px 7px; border: 0 }
     #overview h2 { font-weight: 500 }
@@ -75,8 +75,8 @@
     #overview .person-row { min-height: 50px; background: #302532 }
     #overview .person-row strong { font-weight: 500 }
     .stage:has(.card:not([hidden]), #overview:not([hidden])) #walk-hint { visibility: hidden }
-    #stick { touch-action: none; position: absolute; right: 13px; bottom: 13px; width: 100px; height: 100px; padding: 0; border-radius: 50%; border-color: #ffe9d0; background: #291b25; display: none; place-items: center }
-    #knob { width: 36px; height: 36px; border-radius: 50%; background: var(--gold); pointer-events: none }
+    #stick { touch-action: none; position: absolute; left: 13px; bottom: 13px; width: 86px; height: 86px; padding: 0; border-radius: 50%; border-color: #ffe9d0; background: #291b25; display: none; place-items: center }
+    #knob { width: 32px; height: 32px; border-radius: 50%; background: var(--gold); pointer-events: none }
     @media (pointer: coarse), (max-width: 620px), (orientation: portrait) and (max-width: 900px) { #stick { display: grid } #see-all { display: block } }
     @media (max-width: 620px), (orientation: portrait) and (max-width: 900px) {
       body { display: grid; height: 100dvh; grid-template-rows: auto minmax(0, 1fr) }
@@ -106,8 +106,9 @@
       @media (prefers-reduced-motion: reduce) { .panel { animation: none } }
     }
   </style>
-  <script defer src="/world/cafe-map.js"></script>
-  <script defer src="/world.js"></script>
+  <!-- When either Café script changes, bump both versions and the Café iframe version in index.html. -->
+  <script defer src="/world/cafe-map.js?v=cafe3"></script>
+  <script defer src="/world.js?v=cafe3"></script>
 </head>
 <body>
   <div class="top">
